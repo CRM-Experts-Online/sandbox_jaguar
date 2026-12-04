@@ -36,7 +36,7 @@ define(['N/email', 'N/record', 'N/runtime', 'N/search', 'N/file'],
       "AND", 
       ["stage","anyof","CUSTOMER"]
     //  "AND", 
-     // ["internalid","anyof","4660"]
+    //  ["parentcustomer.internalid","anyof","48342"]
    ],
                     columns: [
                         search.createColumn({
@@ -57,6 +57,11 @@ define(['N/email', 'N/record', 'N/runtime', 'N/search', 'N/file'],
                             name: "internalid",
                             join: "parentCustomer",
                             label: "Internal ID"
+                        }),
+                        search.createColumn({
+                            name: "vatregnumber",
+                            join: "parentCustomer",
+                            label: "Tax Reg. Number"
                         })
                     ]
                 });
@@ -93,6 +98,8 @@ define(['N/email', 'N/record', 'N/runtime', 'N/search', 'N/file'],
 
                 var parentId = mapObj.values["internalid.parentCustomer"].value;
 
+                var vatRegNumber = mapObj.values["vatregnumber.parentCustomer"] || '';
+
               if(!climit || climit == 'NaN'){
                 climit = 0;
               }
@@ -112,7 +119,8 @@ define(['N/email', 'N/record', 'N/runtime', 'N/search', 'N/file'],
                         id: childId,
                         values: {
                             'custentity_commission_percent': parseFloat(comm),
-                            'creditlimit': climit
+                            'creditlimit': climit,
+                            'vatregnumber': vatRegNumber
                         },
                         options: {
                             enableSourcing: false,

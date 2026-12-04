@@ -1,320 +1,149 @@
 /**
- * @NApiVersion 2.x
- * @NScriptType UserEventScript
- * @NModuleScope SameAccount
+ *@NApiVersion 2.x
+ *@NScriptType UserEventScript
  */
-define(['N/record', 'N/search', 'N/runtime', 'N/task'],
-    /**
-     * @param {record} record
-     * @param {search} search
-     */
-    function(record, search, runtime, task) {
+define(['N/record', 'N/search', './errorLogger'], function (record, search, errorLogger) {
 
-        /**
-         * Function definition to be triggered before record is loaded.
-         *
-         * @param {Object} scriptContext
-         * @param {Record} scriptContext.newRecord - New record
-         * @param {string} scriptContext.type - Trigger type
-         * @param {Form} scriptContext.form - Current form
-         * @Since 2015.2
-         */
-        function beforeLoad(scriptContext) {
+   function beforeLoad(context) {
+    
+    try{
+      var type = context.type;
 
-        }
+      var newRec =  context.newRecord;
 
-        /**
-         * Function definition to be triggered before record is loaded.
-         *
-         * @param {Object} scriptContext
-         * @param {Record} scriptContext.newRecord - New record
-         * @param {Record} scriptContext.oldRecord - Old record
-         * @param {string} scriptContext.type - Trigger type
-         * @Since 2015.2
-         */
+      var type = newRec.type;
 
+      log.debug('type', type);
 
-        /**
-         * Function definition to be triggered before record is loaded.
-         *
-         * @param {Object} scriptContext
-         * @param {Record} scriptContext.newRecord - New record
-         * @param {Record} scriptContext.oldRecord - Old record
-         * @param {string} scriptContext.type - Trigger type
-         * @Since 2015.2
-         */
-        function beforeSubmit(scriptContext) {
+      if(type == 'employee'){
+        var expenseSublist = context.form.getSublist({‌id:'payroll'});
+      log.debug('expenseSublist', expenseSublist);
+		expenseSublist.setDisplayType = 'hidden';
+      }
 
-            try {
+	//if (expenseForm == 103) {‌ //change this to an internal id of the custom form you want to hide the expense subtab.
+		
+	//}
+    }catch(er){
+      log.error('ERROR', er.toString());
+    }
+	
+}
+ 
+
+    function beforeSubmit(context) {
+        try {
+
+         var newRec =  context.newRecord
+			
+			if(context.type == 'edit'){
 				
-				log.debug('scriptContext.type', scriptContext.type);
 				
-				if (scriptContext.type != 'edit'){return}
-
-                var recObj = scriptContext.newRecord;
-
-                var oldRecObj = scriptContext.oldRecord;
-
-                var newList = recObj.getLineCount('salesteam');
-
-                var oldList = oldRecObj.getLineCount('salesteam');
 				
-				var secondarySalesrep;
-
-                log.debug('newList', newList);
-
-                log.debug('oldList', oldList);
-
-                var salesrepChanges = false;
-
-                var salesrepArr = [];
-
-                for (var i = 0; i < newList; i++) {
-
-                    var salesrepnotFound = false;
-
-                    var newsalesRep = recObj.getSublistValue({
-                        sublistId: 'salesteam',
-                        fieldId: 'employee',
-                        line: i
-                    });
-
-                    var contribution = recObj.getSublistValue({
-                        sublistId: 'salesteam',
-                        fieldId: 'contribution',
-                        line: i
-                    });
-
-                    var isPrimary = recObj.getSublistValue({
-                        sublistId: 'salesteam',
-                        fieldId: 'isprimary',
-                        line: i
-                    });
-
-                    var salesRole = recObj.getSublistValue({
-                        sublistId: 'salesteam',
-                        fieldId: 'salesrole',
-                        line: i
-                    });
-					
-					if(isPrimary == false || isPrimary == 'F'){
-						
-						secondarySalesrep = newsalesRep;
-					}
-
-                    var obj = {};
-
-                    obj.newsalesRep = newsalesRep;
-
-                    obj.contribution = contribution;
-
-                    obj.isPrimary = isPrimary;
-
-                    obj.salesRole = salesRole;
-
-                    salesrepArr.push(obj);
-
-                    for (var k = 0; k < oldList; k++) {
-
-                        var oldsalesRep = oldRecObj.getSublistValue({
-                            sublistId: 'salesteam',
-                            fieldId: 'employee',
-                            line: k
-                        });
-
-                        if (oldsalesRep == newsalesRep) {
-                            salesrepnotFound = true;
-                            continue;
-                        }
-                    }
-
-                    if (salesrepnotFound == false) {
-                        salesrepChanges = true;
-                    }
-
-
-                }
-
-                var recId = recObj.id;
+				var oldRec = context.oldRecord;
+              var type = newRec.type;
+				 if(type == 'employee'){return;}
 				
-				if(secondarySalesrep){
-									recObj.setValue('custentity_secondary_salesrep', secondarySalesrep);
+				var commissionNew = newRec.getValue('custentity_commission_percent');
+				
+				var commissionOld = oldRec.getValue('custentity_commission_percent');
+				
+				var creditLimitNew = newRec.getValue('creditlimit');
+				
+				var creditLimitOld = oldRec.getValue('creditlimit');
+				
+				if(commissionNew && commissionNew != commissionOld){
+					newRec.setValue('custentity_update_child_customer', true);
 				}
 				
-				log.debug('salesrepChanges', salesrepChanges);
+				if(creditLimitNew && creditLimitNew != creditLimitOld){
+										newRec.setValue('custentity_update_child_customer', true);
+				}
 				
+				
+			}
+          if(context.type == 'edit' && newRec.type != 'employee'){
+              // Flag children for update when the parent's VAT Reg Number changes
+              var vatRegNew = newRec.getValue('vatregnumber') || '';
+              var vatRegOld = context.oldRecord.getValue('vatregnumber') || '';
+              if(vatRegNew != vatRegOld){
+                  newRec.setValue('custentity_update_child_customer', true);
+              }
+          }
 
-                if (salesrepChanges == true) {
+          // Child customer: inherit VAT Reg Number from parent customer
+          if((context.type == 'create' || context.type == 'edit') && newRec.type == 'customer'){
+              var parentId = newRec.getValue('parent');
+              if(parentId && parentId != newRec.id){
+                  var parentFields = search.lookupFields({
+                      type: search.Type.CUSTOMER,
+                      id: parentId,
+                      columns: ['vatregnumber']
+                  });
+                  var parentVatReg = parentFields.vatregnumber || '';
+                  log.debug('Parent VAT Reg Number', { parentId: parentId, vatregnumber: parentVatReg });
+                  newRec.setValue('vatregnumber', parentVatReg);
+              }
+          }
 
-                    log.debug('salesrepChanges', salesrepChanges);
+          var isParent = newRec.getValue('hasparent');
 
-                    var customerSearchObj = search.create({
-                        type: "customer",
-                        filters: [
-                            ["parentcustomer.internalid", "anyof", recId]
-                        ],
-                        columns: [
-                            search.createColumn({
-                                name: "entityid",
-                                sort: search.Sort.ASC,
-                                label: "ID"
-                            })
-                        ]
-                    });
-                    var results = customerSearchObj.run().getRange({
-                        start: 0,
-                        end: 1000
-                    });
+          log.debug('isParent', isParent);
+          if(isParent == 'F'|| isParent == false){
+              newRec.setValue('custentity_tax_id', newRec.getValue('vatregnumber'));
+          }
+         
+						
+            log.debug({
+                title: "context",
+                details: context
+            });
 
-                    if (results && results.length > 0) {
+            var recObj = context.newRecord;
+            log.debug({
+                title: 'recObj',
+                details: recObj
+            });
 
-                        log.debug('results', results.length);
+            // Get the current value of the 'salesrep' field
+            var getvalue = recObj.getValue({
+                fieldId: 'salesrep'
+            });
 
-                        if (results.length < 20) {
+            log.debug({
+                title: "getvalue",
+                details: getvalue
+            });
 
-                            for (var i = 0; i < results.length; i++) {
+            // Set the 'salesrep' field to an empty string
+            recObj.setValue({
+                fieldId: 'salesrep',
+                value: ""
+            });
 
-                                var childId = results[i].id;
-
-                                var loadcust = record.load({
-                                    type: 'customer',
-                                    id: childId
-
-                                });
-
-                                var cusList = loadcust.getLineCount('salesteam');
-
-                                log.debug('cusList', cusList);
-
-                                if (cusList && cusList > 0) {
-
-                                    for (var j = cusList; j > 0; j--) {
-
-                                        log.debug('j', j);
-
-                                        loadcust.removeLine({
-                                            sublistId: 'salesteam',
-                                            line: j
-                                        })
-
-                                    }
-                                }
-
-
-                                if (salesrepArr && salesrepArr.length > 0) {
-
-                                    for (var l = 0; l < salesrepArr.length; l++) {
-
-
-
-                                        loadcust.setSublistValue({
-                                            sublistId: 'salesteam',
-                                            fieldId: 'employee',
-                                            line: l,
-                                            value: salesrepArr[l].newsalesRep
-                                        })
-                                        loadcust.setSublistValue({
-                                            sublistId: 'salesteam',
-                                            fieldId: 'contribution',
-                                            line: l,
-                                            value: salesrepArr[l].contribution
-                                        })
-
-                                        if (salesrepArr[l].isPrimary == 'T') {
-                                            loadcust.setSublistValue({
-                                                sublistId: 'salesteam',
-                                                fieldId: 'isprimary',
-                                                line: l,
-                                                value: true
-                                            })
-                                        }
-
-                                        if (salesrepArr[l].salesRole) {
-
-                                            loadcust.setSublistValue({
-                                                sublistId: 'salesteam',
-                                                fieldId: 'salesrole',
-                                                line: l,
-                                                value: salesrepArr[l].salesRole
-                                            })
-                                        }
-
-
-                                    }
-                                }
-                                var saveCust = loadcust.save({
-                                    enableSourcing: true,
-                                    ignoreMandatoryFields: true
-                                });
-
-                                log.debug('saveCust', saveCust);
-
-                            }
-
-
-                        } else {
-
-                            //call map/reduce
-							
-							log.debug('trigger-mapreduce');
-
-                            var scriptObj = runtime.getCurrentScript();
-
-                            var mapReduceScriptId = scriptObj.getParameter({
-                                name: 'custscript_scriptid'
-                            });
-
-                            var depId = scriptObj.getParameter({
-                                name: 'custscript_deploymentid'
-                            });
-
-
-
-                            var valueObj = {};
-
-                            valueObj.parentId = recObj.id;
-
-                            valueObj.salesArr = salesrepArr;
-
-                            if (salesrepArr && salesrepArr.length > 0) {
-                                var mrTask = task.create({
-                                    taskType: task.TaskType.MAP_REDUCE
-                                });
-                                mrTask.scriptId = mapReduceScriptId;
-                                mrTask.deploymentId = depId;
-                                mrTask.params = {
-                                    'custscript_value_object': valueObj
-                                };
-                                var mrTaskId = mrTask.submit();
-                            }
-
-
-                        }
-
-                    }
-                }
-
-
-
-            } catch (er) {
-
-                log.error('ERROR', er.toString());
-
-            }
-
+            log.debug({
+                title: "setValue",
+                details: "Salesrep field set to an empty string"
+            });
+        } catch (e) {
+            log.error({
+                title: "Error in beforeSubmit",
+                details: e
+            });
+			
+			errorLogger.logError({
+                error: e,
+                title: 'Update SalesRep',
+                functionName: 'afterSubmit',
+                recordType: context.newRecord.type,
+                recordId: context.newRecord.id,
+                details: { eventType: context.type }
+            });
         }
+    }
 
-
-        function getChildRecords() {
-
-
-
-        }
-
-        return {
-            // beforeLoad: beforeLoad,
-            beforeSubmit: beforeSubmit
-            //afterSubmit: afterSubmit
-        };
-
-    });
+    return {
+      beforeLoad:beforeLoad,
+        beforeSubmit: beforeSubmit
+    };
+});
