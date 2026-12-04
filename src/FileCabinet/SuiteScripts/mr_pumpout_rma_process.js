@@ -92,7 +92,7 @@ define([
 
                 qty: Math.abs(Number(getValue(values['custrecord_gallons']))),
 				
-				cost: Math.abs(Number(getValue(values['custrecord_blucost']))),
+				cost: Math.abs(Number(getValue(values['custrecord_cost_pmp']))),
 
             }
 

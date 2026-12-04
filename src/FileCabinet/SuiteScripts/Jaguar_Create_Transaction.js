@@ -113,7 +113,8 @@ define(['N/record', 'N/search', 'N/runtime', 'N/file', 'N/email', 'N/sftp', 'N/h
                             var BolId = fistLine.value[7];
                             log.debug('BolId', BolId);
 
-                            var soId = fistLine.value[8];
+                            var pmpPO = fistLine.value[8]; 
+                           var soId = pmpPO ? String(pmpPO).replace(/\D/g, '') : '';
                             log.debug('soId', soId);
 
                             var getBoId = searchBol(BolId);
